@@ -65,3 +65,30 @@ end $$;
 -- insert into public.perfis (user_id, papel)
 --   select id, 'tv' from auth.users where email = 'tv-smpo@exemplo.com'
 --   on conflict (user_id) do update set papel = excluded.papel;
+
+-- 7. Papéis automáticos por e-mail (aplicado no projeto painel-2a)
+create table if not exists public.papeis_por_email (
+  email text primary key,
+  papel text not null check (papel in ('editor', 'tv'))
+);
+alter table public.papeis_por_email enable row level security;
+revoke all on public.papeis_por_email from anon, authenticated;
+insert into public.papeis_por_email (email, papel) values
+  ('kleverson.net@gmail.com', 'editor'),
+  ('kleverson.net+tv@gmail.com', 'tv')
+on conflict (email) do update set papel = excluded.papel;
+create or replace function public.atribuir_papel() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare p text;
+begin
+  select papel into p from public.papeis_por_email where lower(email) = lower(new.email);
+  if p is not null then
+    insert into public.perfis (user_id, papel) values (new.id, p)
+    on conflict (user_id) do update set papel = excluded.papel;
+  end if;
+  return new;
+end $$;
+revoke all on function public.atribuir_papel() from public, anon, authenticated;
+drop trigger if exists ao_criar_usuario on auth.users;
+create trigger ao_criar_usuario after insert on auth.users
+  for each row execute function public.atribuir_papel();

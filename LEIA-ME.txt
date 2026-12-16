@@ -8,36 +8,33 @@ O QUE TEM NESTA PASTA
   site/                       o site publicado pela Vercel
   vercel.json                 configuracao da Vercel (publica a pasta site)
   supabase_configuracao.sql   cria o banco e as regras de acesso
-  codigo-fonte/               para alterar o painel no futuro
-
 ------------------------------------------------------------
-PARTE 1 - BANCO DE DADOS (SUPABASE)
+PARTE 1 - BANCO DE DADOS (SUPABASE) - JA CONFIGURADO
 ------------------------------------------------------------
-1. Acesse supabase.com, clique em Start your project e entre com a sua
-   conta do GitHub.
-2. New project. Nome: painel-2a. Regiao: South America (Sao Paulo).
-   Anote a senha do banco num lugar seguro (voce quase nao vai usar).
-3. Quando o projeto terminar de criar, abra SQL Editor, cole TODO o
-   conteudo de supabase_configuracao.sql e clique em Run.
-4. Bloqueie cadastros abertos: Authentication > Sign In / Providers >
-   desligue "Allow new users to sign up" > Save.
-5. Crie os dois usuarios: Authentication > Users > Add user > Create new user.
-   Marque "Auto Confirm User".
-     - o seu: seu e-mail e uma senha forte
-     - o da TV: um e-mail qualquer seu (ex.: voce+tv@gmail.com) e outra senha
-6. Volte ao SQL Editor e rode o trecho abaixo, trocando os e-mails:
+Projeto: painel-2a (organizacao SMPO, regiao Sao Paulo)
+  https://supabase.com/dashboard/project/rghdqmmaoiijttabyygp
+O banco, as regras de acesso e o site/config.js ja estao prontos.
 
-   insert into public.perfis (user_id, papel)
-     select id, 'editor' from auth.users where email = 'SEU-EMAIL'
-     on conflict (user_id) do update set papel = excluded.papel;
-   insert into public.perfis (user_id, papel)
-     select id, 'tv' from auth.users where email = 'EMAIL-DA-TV'
-     on conflict (user_id) do update set papel = excluded.papel;
+Papeis automaticos (tabela papeis_por_email):
+  kleverson.net@gmail.com     -> editor (edita tudo)
+  kleverson.net+tv@gmail.com  -> tv     (so visualiza)
+Ao criar um usuario com um desses e-mails, ele ja recebe o papel.
 
-7. Project Settings > API (ou Data API). Copie:
-     - Project URL           (ex.: https://abcdefgh.supabase.co)
-     - chave anon / public   (um texto longo que comeca com eyJ ou sb_publishable)
-   Esses dois valores vao no arquivo site/config.js (veja a Parte 2).
+CRIAR OS USUARIOS
+  Authentication > Users > Add user > Create new user.
+  Digite o e-mail, uma senha e marque "Auto Confirm User".
+
+FECHAR CADASTRO ABERTO
+  Authentication > Sign In / Providers > desligue "Allow new users to sign up".
+  (Mesmo aberto, quem se cadastrar sozinho nao ve nada: sem papel, o banco recusa.)
+
+OUTRO USUARIO OU OUTRO E-MAIL
+  No SQL Editor:
+    insert into public.papeis_por_email (email, papel) values ('email@exemplo.com', 'editor');
+  e depois crie o usuario. Para um usuario que ja existe, use o insert em
+  public.perfis do arquivo supabase_configuracao.sql.
+  NUNCA use a chave "service_role" ou "secret" no site.
+
    NUNCA use a chave "service_role" ou "secret": ela ignora as regras de acesso.
 
 ------------------------------------------------------------
@@ -45,8 +42,7 @@ PARTE 2 - SITE (VERCEL)
 ------------------------------------------------------------
 1. O site ja esta ligado a este repositorio: cada alteracao enviada ao
    GitHub vai para o ar sozinha em menos de 1 minuto.
-2. Para ligar o banco, edite site/config.js direto no GitHub (icone de lapis),
-   cole a Project URL e a chave anon do Supabase e clique em Commit changes.
+2. Endereco: https://painel-2a-eosin.vercel.app
 3. Abra o endereco da Vercel, entre com a SUA conta e confira. Comeca com
    dados de exemplo: importe a sua planilha ou clique em Comecar do zero.
 
@@ -58,7 +54,7 @@ PARTE 3 - TV
 2. O login fica lembrado. Se o aparelho reiniciar, o painel volta logado.
 3. Tela cheia: botao Tela cheia no canto, ou F11. No Windows, o atalho de
    quiosque do Edge:
-     cmd /c start msedge --kiosk https://ENDERECO-DA-VERCEL/ --edge-kiosk-type=fullscreen --no-first-run
+     cmd /c start msedge --kiosk https://painel-2a-eosin.vercel.app/ --edge-kiosk-type=fullscreen --no-first-run
 4. Voce edita do seu computador ou celular, com a sua conta. A TV recebe as
    mudancas em poucos segundos (no maximo 1 minuto).
 
