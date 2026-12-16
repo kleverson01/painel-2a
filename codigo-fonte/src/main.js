@@ -50,8 +50,29 @@ function assignmentMap(week = store.week, day = store.day) {
 }
 const presentPros = (week, day) => prosIn(week).filter((p) => !absenceOf(week, day, p.id));
 function syncScene(instant = false) {
-  if (!site) return;
+  if (!site) { renderPlan(); return; }
   site.sync({ fronts: frontsIn(), pros: presentPros(store.week, store.day), assignment: assignmentMap(), instant });
+}
+function renderPlan() {
+  const el = $('#plan2d'); if (!el) return;
+  const fronts = frontsIn(), pros = prosIn();
+  const absent = new Set(pros.filter((p) => absenceOf(store.week, store.day, p.id)).map((p) => p.id));
+  const placed = new Set();
+  const focus = ui.side.type === 'front' ? ui.side.id : null;
+  const man = (p) => `<span class="plan-man" title="${esc(proFull(p))}"><i style="--c:${ROLE[p.role].color}">${p.role}</i><span>${esc(proLabel(p))}</span></span>`;
+  const order = (a, b) => ROLES.findIndex((r) => r.key === a.role) - ROLES.findIndex((r) => r.key === b.role);
+  const tiles = fronts.map((f) => {
+    const list = cell(store.week, store.day, f.id).map(proById).filter(Boolean).sort(order);
+    list.forEach((p) => placed.add(p.id));
+    return `<div class="plan-tile t-${f.type} ${list.length ? '' : 'empty'} ${focus === f.id ? 'on' : ''}" data-plan="${f.id}">
+      <div class="plan-roof"><div><b>${esc(f.name)}</b><small>Gestor: ${f.manager ? esc(f.manager) : 'a definir'}</small></div><span class="n">${list.length}</span></div>
+      <div class="plan-body">${list.length ? list.map(man).join('') : '<span class="plan-empty">Sem equipe neste dia</span>'}</div></div>`;
+  });
+  const yard = pros.filter((p) => !placed.has(p.id) && !absent.has(p.id)).sort(order);
+  tiles.unshift(`<div class="plan-tile yard" data-plan=""><div class="plan-roof"><div><b>Pátio 2A</b><small>Sem frente${absent.size ? `, ${absent.size} ${absent.size === 1 ? 'ausente' : 'ausentes'}` : ''}</small></div><span class="n">${yard.length}</span></div>
+    <div class="plan-body">${yard.length ? yard.map(man).join('') : '<span class="plan-empty">Toda a equipe tem frente</span>'}</div></div>`);
+  el.innerHTML = `${ui.tv ? '' : '<p class="plan-note">Planta 2D: este navegador não abre a maquete 3D.</p>'}<div class="plan-grid">${tiles.join('')}</div>`;
+  if (focus) el.querySelector(`[data-plan="${focus}"]`)?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
 }
 function setSky(day) {
   const s = $('#stage').style;
@@ -159,7 +180,7 @@ function setManager(fid, value) {
 }
 const managerLine = (f) => (f.manager ? `Gestor: ${esc(f.manager)}` : '<span class="nomgr">Gestor: a definir</span>');
 function openSidePro(id) { ui.side = { type: 'pro', id }; site?.select(id); renderSide(); if (ui.view !== 'site') switchView('site'); }
-function openSideFront(id) { ui.side = { type: 'front', id }; site?.select(null); renderSide(); }
+function openSideFront(id) { ui.side = { type: 'front', id }; site?.select(null); renderSide(); if (!site) renderPlan(); }
 
 // ---- Seletor de profissionais ---------------------------------------------------------
 function openPicker(anchor, day, frontId) {
@@ -812,7 +833,17 @@ function initScene() {
     lineup = new Lineup($('#lineupCanvas'));
   } catch (err) {
     console.error(err); webgl = false; site = null; lineup = null;
-    $('#stage').innerHTML = '<div class="empty-state"><h2>Este navegador não abriu o modo 3D</h2><p>Ative a aceleração gráfica ou use outro navegador. O Quadro semanal, os Indicadores e a Equipe seguem funcionando.</p></div>';
+    // Sem 3D (navegador de TV, por exemplo): mostra a planta 2D no mesmo lugar.
+    $('#siteCanvas').style.display = 'none';
+    $('#btnTowers').hidden = true; $('#hint').hidden = true;
+    $('#lineupWrap').style.display = 'none';
+    const tab = document.querySelector('.tabs [data-view="site"]'); if (tab) tab.textContent = 'Canteiro';
+    const plan = document.createElement('div'); plan.className = 'plan2d'; plan.id = 'plan2d';
+    $('#stage').insertBefore(plan, $('#stage').firstChild);
+    plan.addEventListener('click', (e) => {
+      const t = e.target.closest('[data-plan]'); if (!t || ui.tv) return;
+      if (t.dataset.plan) { openSideFront(t.dataset.plan); renderPlan(); }
+    });
   }
 }
 function hideHint() { ui.hintDone = true; $('#hint').hidden = true; try { localStorage.setItem('2a-dica', '1'); } catch { /* opcional */ } }

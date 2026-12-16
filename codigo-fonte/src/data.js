@@ -268,12 +268,13 @@ function toDocs(s) {
   for (const w of weeks) if (WEEK_RE.test(w)) docs.set(`semanas/${w}`, { days: s.weeks[w] || {}, absences: s.absences?.[w] || {} });
   return docs;
 }
+const clone = (v) => JSON.parse(JSON.stringify(v));
 function fromRemote() {
   const b = remote.base || {};
-  const s = { example: !!b.example, professionals: structuredClone(b.professionals || []), fronts: structuredClone(b.fronts || []), weeks: {}, absences: {} };
+  const s = { example: !!b.example, professionals: clone(b.professionals || []), fronts: clone(b.fronts || []), weeks: {}, absences: {} };
   for (const [w, d] of remote.weeks) {
-    s.weeks[w] = structuredClone(d.days || {});
-    if (d.absences && Object.keys(d.absences).length) s.absences[w] = structuredClone(d.absences);
+    s.weeks[w] = clone(d.days || {});
+    if (d.absences && Object.keys(d.absences).length) s.absences[w] = clone(d.absences);
   }
   return normalize(s);
 }
