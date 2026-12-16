@@ -8,6 +8,7 @@ import * as Charts from './charts.js';
 import { exportPdf } from './pdf.js';
 import { installFonts, fontsReady } from './fonts.js';
 import { cloud, initCloud } from './cloud.js';
+import { Plan2D } from './plan2d.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -18,7 +19,7 @@ const dayPrep = (d) => `na ${lower(DAYS[d])}`;
 const pct = (v) => `${Math.round(v * 100)}%`;
 const qty = (n, a, b) => `${n} ${n === 1 ? a : b}`;
 
-let site = null, lineup = null, portraits = {}, webgl = true;
+let site = null, plan2d = null, plan2dOk = false, lineup = null, portraits = {}, webgl = true;
 const ui = { view: 'site', side: { type: 'day' }, playing: false, tour: false, towers: false, hintDone: false };
 
 const face = (role, cls = '') => (portraits[role] ? `<img class="${cls}" src="${portraits[role]}" alt="">` : `<span class="coin ${cls}" style="--c:${ROLE[role].color}">${role}</span>`);
@@ -49,12 +50,18 @@ function assignmentMap(week = store.week, day = store.day) {
   return m;
 }
 const presentPros = (week, day) => prosIn(week).filter((p) => !absenceOf(week, day, p.id));
+const vizFocus = (id) => { site?.focusFront(id); if (plan2dOk) plan2d.focusFront(id); };
+const vizHome = () => { site?.home(); if (plan2dOk) plan2d.home(); };
 function syncScene(instant = false) {
-  if (!site) { renderPlan(); return; }
+  if (!site) {
+    if (plan2dOk && plan2d.setData({ fronts: frontsIn(), pros: presentPros(store.week, store.day), assignment: assignmentMap() })) { $('#plan2d').classList.add('art'); return; }
+    $('#plan2d')?.classList.remove('art');
+    renderPlan(); return;
+  }
   site.sync({ fronts: frontsIn(), pros: presentPros(store.week, store.day), assignment: assignmentMap(), instant });
 }
 function renderPlan() {
-  const el = $('#plan2d'); if (!el) return;
+  const el = $('#planTiles'); if (!el) return;
   const fronts = frontsIn(), pros = prosIn();
   const absent = new Set(pros.filter((p) => absenceOf(store.week, store.day, p.id)).map((p) => p.id));
   const placed = new Set();
@@ -180,7 +187,7 @@ function setManager(fid, value) {
 }
 const managerLine = (f) => (f.manager ? `Gestor: ${esc(f.manager)}` : '<span class="nomgr">Gestor: a definir</span>');
 function openSidePro(id) { ui.side = { type: 'pro', id }; site?.select(id); renderSide(); if (ui.view !== 'site') switchView('site'); }
-function openSideFront(id) { ui.side = { type: 'front', id }; site?.select(null); renderSide(); if (!site) renderPlan(); }
+function openSideFront(id) { ui.side = { type: 'front', id }; site?.select(null); renderSide(); if (!site && !plan2dOk) renderPlan(); }
 
 // ---- Seletor de profissionais ---------------------------------------------------------
 function openPicker(anchor, day, frontId) {
@@ -225,23 +232,24 @@ function closePicker() { $('#picker').hidden = true; document.removeEventListene
 // ---- Quadro -----------------------------------------------------------------------------
 function renderBoard() {
   const el = $('#view-board'); const st = statsFor();
+  const dlist = ui.tv ? [store.day] : [0, 1, 2, 3, 4];
   const allocated = DAYS.map((_, d) => assignmentMap(store.week, d));
   const todayMon = mondayOf(new Date()) === store.week ? currentDayIndex() : -1;
   el.innerHTML = `
-    <div class="board-tools"><h2>Quadro da semana de ${esc(weekLabel(store.week))}</h2>
+    <div class="board-tools"><h2>${ui.tv ? `Equipes de ${esc(lower(DAYS[store.day]))}, ${shortDate(store.week, store.day)}` : `Quadro da semana de ${esc(weekLabel(store.week))}`}</h2>
       <button id="bdCopy">Copiar semana anterior</button>
       <button id="bdRepeat">Repetir ${lower(DAYS[store.day])} na semana</button>
       <button class="danger" id="bdClear">Limpar semana</button></div>
-    <div class="board-wrap"><table class="board"><thead><tr><th class="corner">Frente de serviço</th>${DAYS.map((d, i) => `<th class="${i === store.day ? 'on' : ''}"><button data-d="${i}">${d}<small>${shortDate(store.week, i)}, ${st.perDay[i].allocated} em obra</small></button></th>`).join('')}</tr></thead>
-    <tbody>${st.fronts.map((f) => `<tr><th scope="row"><button data-front-go="${f.id}">${esc(f.name)}</button><small class="mgr">${managerLine(f)}</small><small>${FRONT_TYPES[f.type]}</small></th>${DAYS.map((_, d) => {
+    <div class="board-wrap"><table class="board ${ui.tv ? 'tv-day' : ''}"><thead><tr><th class="corner">Frente de serviço</th>${dlist.map((i) => [DAYS[i], i]).map(([d, i]) => `<th class="${i === store.day ? 'on' : ''}"><button data-d="${i}">${d}<small>${shortDate(store.week, i)}, ${st.perDay[i].allocated} em obra</small></button></th>`).join('')}</tr></thead>
+    <tbody>${st.fronts.map((f) => `<tr><th scope="row"><button data-front-go="${f.id}">${esc(f.name)}</button><small class="mgr">${managerLine(f)}</small><small>${FRONT_TYPES[f.type]}</small></th>${dlist.map((d) => {
       const pros = cell(store.week, d, f.id).map(proById).filter(Boolean);
       return `<td data-cell="${f.id}" data-day="${d}" class="${d === todayMon ? 'today-col' : ''}"><div class="chips">${pros.map((p) => chip(p, { draggable: true, remove: true })).join('')}</div><button class="add-cell" data-add="${f.id}" data-day="${d}" aria-label="Alocar em ${esc(f.name)}, ${DAYS[d]}" title="Alocar profissional">+</button>${pros.length ? `<span class="cell-n">${pros.length}</span>` : ''}</td>`;
     }).join('')}</tr>`).join('')}
-    <tr class="free"><th scope="row"><button disabled style="opacity:1;cursor:default">Sem frente</button><small>Pátio 2A</small></th>${DAYS.map((_, d) => {
+    <tr class="free"><th scope="row"><button disabled style="opacity:1;cursor:default">Sem frente</button><small>Pátio 2A</small></th>${dlist.map((d) => {
       const pros = st.pros.filter((p) => !allocated[d].has(p.id) && !absenceOf(store.week, d, p.id));
       return `<td data-cell="" data-day="${d}"><div class="chips">${pros.map((p) => chip(p, { draggable: true })).join('')}</div>${pros.length ? `<span class="cell-n">${pros.length}</span>` : ''}</td>`;
     }).join('')}</tr>
-    ${DAYS.some((_, d) => st.pros.some((p) => absenceOf(store.week, d, p.id))) ? `<tr class="free absent"><th scope="row"><button disabled style="opacity:1;cursor:default">Ausentes</button><small>Falta, atestado, férias</small></th>${DAYS.map((_, d) => {
+    ${dlist.some((d) => st.pros.some((p) => absenceOf(store.week, d, p.id))) ? `<tr class="free absent"><th scope="row"><button disabled style="opacity:1;cursor:default">Ausentes</button><small>Falta, atestado, férias</small></th>${dlist.map((d) => {
       const pros = st.pros.filter((p) => absenceOf(store.week, d, p.id));
       return `<td data-cell="" data-day="${d}"><div class="chips">${pros.map((p) => chip(p, { draggable: true, note: absenceOf(store.week, d, p.id) })).join('')}</div>${pros.length ? `<span class="cell-n">${pros.length}</span>` : ''}</td>`;
     }).join('')}</tr>` : ''}</tbody></table></div>`;
@@ -400,50 +408,43 @@ function exitTv() {
   stopPlay(false); $('#banner').hidden = true; site?.setAutoRotate(false);
   if (location.hash === '#tv') history.replaceState(null, '', location.pathname + location.search);
   try { if (document.fullscreenElement) document.exitFullscreen(); } catch { /* sem efeito */ }
-  switchView('site'); site?.home();
+  switchView('site'); vizHome();
+}
+// O modo TV mostra só o dia de hoje (no fim de semana, a segunda-feira seguinte).
+function tvToday() {
+  const now = new Date(); const wd = now.getDay();
+  if (wd === 0 || wd === 6) { const d = new Date(now); d.setDate(d.getDate() + (wd === 6 ? 2 : 1)); return { week: mondayOf(d), day: 0 }; }
+  return { week: mondayOf(now), day: wd - 1 };
 }
 async function tvLoop() {
   const token = ++tvToken;
   const alive = () => ui.tv && token === tvToken;
   const wait = async (ms) => { const end = Date.now() + ms; while (Date.now() < end) { if (!alive()) return false; await sleep(250); } return alive(); };
   while (alive()) {
-    const today = mondayOf(new Date());
-    if (store.week !== today) { store.week = today; emit('data'); }
-    const now = currentDayIndex();
-    // 1. Maquete do dia de hoje, girando devagar
+    const { week, day } = tvToday();
+    if (store.week !== week) { store.week = week; emit('data'); }
+    // 1. Canteiro do dia, visão geral
     switchView('site'); ui.side = { type: 'day' }; site?.select(null);
-    setDay(now, { fromPlayback: true }); site?.home(); site?.setAutoRotate(true, 0.18);
-    const st = statsFor().perDay[now];
-    banner(`Hoje, ${DAYS[now].toLowerCase()} ${shortDate(store.week, now)}`, `${qty(st.allocated, 'profissional', 'profissionais')} em ${qty(st.activeFronts, 'frente', 'frentes')}`);
-    if (!(await wait(5000))) return;
+    setDay(day, { fromPlayback: true }); vizHome(); site?.setAutoRotate(true, 0.18);
+    const st = statsFor().perDay[day];
+    banner(`${DAYS[day]}, ${shortDate(store.week, day)}`, `${qty(st.allocated, 'profissional', 'profissionais')} em ${qty(st.activeFronts, 'frente', 'frentes')}`);
+    if (!(await wait(6000))) return;
     $('#banner').hidden = true;
-    if (!(await wait(20000))) return;
-    // 2. A semana passando, dia a dia
-    site?.setAutoRotate(true, 0.3);
-    for (let d = 0; d < 5; d++) {
-      setDay(d, { fromPlayback: true });
-      const sd = statsFor().perDay[d];
-      banner(`${DAYS[d]} ${shortDate(store.week, d)}`, `${qty(sd.allocated, 'profissional', 'profissionais')} em ${qty(sd.activeFronts, 'frente', 'frentes')}, ${pct(sd.util)} de utilização`);
-      if (!(await wait(5500))) return;
-    }
-    $('#banner').hidden = true; site?.setAutoRotate(false);
-    setDay(now, { fromPlayback: true });
-    // 3. Visita às frentes com equipe hoje
-    const list = frontsIn().filter((f) => cell(store.week, now, f.id).length);
+    if (!(await wait(18000))) return;
+    site?.setAutoRotate(false);
+    // 2. Visita às frentes com equipe hoje
+    const list = frontsIn().filter((f) => cell(store.week, day, f.id).length);
     for (const f of list) {
-      site?.focusFront(f.id); openSideFront(f.id);
-      if (!(await wait(4500))) return;
+      vizFocus(f.id); openSideFront(f.id);
+      if (!(await wait(5000))) return;
     }
-    ui.side = { type: 'day' }; renderSide(); site?.home();
-    // 4. Indicadores e quadro
-    switchView('charts'); $('#view-charts').scrollTop = 0;
-    if (!(await wait(9000))) return;
-    smoothScroll($('#view-charts'));
-    if (!(await wait(11000))) return;
+    ui.side = { type: 'day' }; renderSide(); vizHome();
+    if (!(await wait(4000))) return;
+    // 3. Quadro só com a coluna de hoje
     switchView('board'); $('#view-board').scrollTop = 0;
-    if (!(await wait(9000))) return;
+    if (!(await wait(10000))) return;
     smoothScroll($('#view-board'));
-    if (!(await wait(11000))) return;
+    if (!(await wait(10000))) return;
   }
 }
 function smoothScroll(el) {
@@ -454,14 +455,14 @@ function stopPlay(restore = true) {
   playToken++; ui.playing = false; ui.tour = false;
   $('#banner').hidden = true; site?.setAutoRotate(false);
   $('#btnPlay').textContent = '▶ Reproduzir a semana'; $('#btnTour').textContent = 'Visitar frentes';
-  if (restore) site?.home();
+  if (restore) vizHome();
 }
 async function playWeek() {
   if (ui.playing) { stopPlay(); return; }
   stopPlay(false); switchView('site');
   const token = ++playToken; ui.playing = true; ui.side = { type: 'day' }; site?.select(null);
   $('#btnPlay').textContent = '■ Parar';
-  site?.home(); site?.setAutoRotate(true);
+  vizHome(); site?.setAutoRotate(true);
   const first = store.day;
   for (let d = 0; d < 5; d++) {
     setDay(d, { fromPlayback: true });
@@ -484,7 +485,7 @@ async function tourFronts() {
   if (!list.length) { toast(`Nenhuma frente com equipe ${dayPrep(store.day)}.`); return; }
   const token = ++playToken; ui.tour = true; $('#btnTour').textContent = '■ Parar a visita';
   for (const f of list) {
-    site?.focusFront(f.id); openSideFront(f.id);
+    vizFocus(f.id); openSideFront(f.id);
     const ids = cell(store.week, store.day, f.id).map(proById).filter(Boolean);
     const count = ROLES.filter((r) => ids.some((p) => p.role === r.key)).map((r) => `${ids.filter((p) => p.role === r.key).length} ${r.key}`).join(', ');
     banner(f.name, count);
@@ -625,6 +626,7 @@ function switchView(v) {
   $$('.tabs button').forEach((b) => { const on = b.dataset.view === v; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
   $$('.view').forEach((s) => s.classList.toggle('on', s.id === `view-${v}`));
   if (site) { if (v === 'site') site.start(); else { site.stop(); stopPlay(false); } }
+  if (plan2dOk) { if (v === 'site') plan2d.start(); else plan2d.stop(); }
   if (lineup) { if (v === 'team') lineup.start(); else lineup.stop(); }
   renderAll();
 }
@@ -687,7 +689,7 @@ function bindEvents() {
   addEventListener('pointermove', () => { if (ui.tv) poke(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) keepAwake(); });
   $('#btnPlay').onclick = playWeek; $('#btnTour').onclick = tourFronts;
-  $('#btnHome').onclick = () => { stopPlay(false); ui.side = { type: 'day' }; site?.select(null); renderSide(); site?.home(); };
+  $('#btnHome').onclick = () => { stopPlay(false); ui.side = { type: 'day' }; site?.select(null); renderSide(); vizHome(); };
   $('#btnTowers').onclick = (e) => { ui.towers = !ui.towers; e.currentTarget.setAttribute('aria-pressed', ui.towers); site?.setTowers(ui.towers); };
   $('#btnAddPro').onclick = dialogAddPro;
   $('#btnAddFront').onclick = () => {
@@ -710,14 +712,14 @@ function bindEvents() {
       return;
     }
     const pro = t.closest('[data-pro]'); if (pro) { openSidePro(pro.dataset.pro); site?.waveAgent(pro.dataset.pro); return; }
-    const fo = t.closest('[data-front-open]'); if (fo) { openSideFront(fo.dataset.frontOpen); site?.focusFront(fo.dataset.frontOpen); return; }
-    const fg = t.closest('[data-front-go]'); if (fg) { switchView('site'); openSideFront(fg.dataset.frontGo); site?.focusFront(fg.dataset.frontGo); return; }
+    const fo = t.closest('[data-front-open]'); if (fo) { openSideFront(fo.dataset.frontOpen); vizFocus(fo.dataset.frontOpen); return; }
+    const fg = t.closest('[data-front-go]'); if (fg) { switchView('site'); openSideFront(fg.dataset.frontGo); vizFocus(fg.dataset.frontGo); return; }
     const add = t.closest('[data-add]'); if (add) { e.stopPropagation(); openPicker(add, +add.dataset.day, add.dataset.add); return; }
     const rf = t.closest('[data-role-focus]'); if (rf) { switchView('team'); lineup?.perform(rf.dataset.roleFocus); return; }
     const mark = t.closest('.vm');
     if (mark) {
       if (mark.dataset.week) { setWeek(mark.dataset.week); return; }
-      if (mark.dataset.front) { if (mark.dataset.day !== undefined) store.day = +mark.dataset.day; setSky(store.day); moveSun(store.day); site?.setDay(store.day); switchView('site'); syncScene(); openSideFront(mark.dataset.front); site?.focusFront(mark.dataset.front); return; }
+      if (mark.dataset.front) { if (mark.dataset.day !== undefined) store.day = +mark.dataset.day; setSky(store.day); moveSun(store.day); site?.setDay(store.day); switchView('site'); syncScene(); openSideFront(mark.dataset.front); vizFocus(mark.dataset.front); return; }
       if (mark.dataset.day !== undefined) setDay(+mark.dataset.day);
     }
     const step = t.closest('[data-step]');
@@ -839,8 +841,16 @@ function initScene() {
     $('#lineupWrap').style.display = 'none';
     const tab = document.querySelector('.tabs [data-view="site"]'); if (tab) tab.textContent = 'Canteiro';
     const plan = document.createElement('div'); plan.className = 'plan2d'; plan.id = 'plan2d';
+    plan.innerHTML = '<div class="plan-art" id="planArt"></div><div class="plan-tiles" id="planTiles"></div>';
     $('#stage').insertBefore(plan, $('#stage').firstChild);
-    plan.addEventListener('click', (e) => {
+    plan2d = new Plan2D($('#planArt'), {
+      padTop: () => (ui.tv ? 16 : 56), padBottom: () => (ui.tv ? 16 : 96),
+      onSelectFront: (id, onLabel) => { if (ui.tv) return; if (onLabel) ui.focusManager = true; openSideFront(id); vizFocus(id); },
+      onSelectPro: (id) => { if (!ui.tv) openSidePro(id); },
+      onSelectNone: () => { if (ui.tv) return; ui.side = { type: 'day' }; renderSide(); vizHome(); },
+    });
+    plan2d.load().then(() => { plan2dOk = true; plan2d.start(); syncScene(true); }).catch(() => { plan2dOk = false; syncScene(true); });
+    $('#planTiles').addEventListener('click', (e) => {
       const t = e.target.closest('[data-plan]'); if (!t || ui.tv) return;
       if (t.dataset.plan) { openSideFront(t.dataset.plan); renderPlan(); }
     });

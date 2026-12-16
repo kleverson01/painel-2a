@@ -111,6 +111,26 @@ body.ro #btnImport, body.ro #undo, body.ro #redo, body.ro .example-bar button, b
 .plan-empty { color: var(--muted); font-size: 14px; }
 body.tv .plan-man { width: 64px; font-size: 13px; }
 body.tv .plan-man i { width: 36px; height: 36px; font-size: 13px; }
+/* Planta 2D desenhada */
+.plan-art { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: none; }
+.plan2d.art { padding: 0; overflow: hidden; }
+.plan2d.art .plan-art { display: block; }
+.plan2d.art .plan-tiles { display: none; }
+.plan2d-canvas { position: absolute; top: 0; left: 0; display: block; }
+.plan2d-labels { position: absolute; top: 0; left: 0; width: 0; height: 0; }
+.p2-label { position: absolute; top: 0; left: 0; width: 540px; height: 150px; display: flex; align-items: stretch; background: #fff; border: 6px solid #17303a; border-radius: 16px; transform-origin: 0 0; cursor: pointer; will-change: transform; }
+.p2-label.hot { background: #ffb000; }
+.p2-label div { flex: 1; min-width: 0; padding: 10px 18px 0 22px; }
+.p2-label b { display: block; font: 600 60px/1.05 var(--cond); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #17303a; }
+.p2-label small { display: block; font: 500 34px/1.2 var(--body); color: #33505b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 6px; }
+.p2-label small.nomgr { color: #7b8a8f; font-style: italic; font-weight: 400; }
+.p2-label span { flex: none; width: 104px; margin: 8px; border-radius: 10px; display: grid; place-items: center; background: #17303a; color: #fff; font: 700 72px/1 var(--cond); }
+.p2-label span.zero { background: #c9d0cd; color: #17303a; }
+body.tv .sunbar { display: none; }
+.board.tv-day { min-width: 0; }
+body.tv .board.tv-day .chip { font-size: 17px; padding: 3px 9px 3px 3px; }
+body.tv .board.tv-day .chip img, body.tv .board.tv-day .chip .coin { width: 30px; height: 30px; }
+body.tv .board.tv-day tbody th button { font-size: 24px; }
 /* Modo TV */
 .tvbar { position: fixed; right: 12px; top: 10px; z-index: 35; display: flex; gap: 8px; align-items: center; background: var(--ink); color: #fff; padding: 6px 8px 6px 14px; border-radius: 5px; box-shadow: 0 4px 14px rgba(23,48,58,.3); }
 .tvbar[hidden] { display: none; }
