@@ -92,3 +92,12 @@ revoke all on function public.atribuir_papel() from public, anon, authenticated;
 drop trigger if exists ao_criar_usuario on auth.users;
 create trigger ao_criar_usuario after insert on auth.users
   for each row execute function public.atribuir_papel();
+
+-- 8. Painel sem login (versão atual): o site acessa como anon e lê/grava os documentos.
+grant select, insert, update, delete on public.documentos to anon;
+create policy "painel ler sem login" on public.documentos for select to anon using (true);
+create policy "painel incluir sem login" on public.documentos for insert to anon
+  with check (caminho ~ '^(painel/base|semanas/\d{4}-\d{2}-\d{2})$' and pg_column_size(dados) < 262144);
+create policy "painel alterar sem login" on public.documentos for update to anon using (true)
+  with check (caminho ~ '^(painel/base|semanas/\d{4}-\d{2}-\d{2})$' and pg_column_size(dados) < 262144);
+create policy "painel apagar sem login" on public.documentos for delete to anon using (caminho like 'semanas/%');

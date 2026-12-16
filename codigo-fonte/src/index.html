@@ -39,7 +39,6 @@
     </div>
     <button class="primary" id="btnPdf">Exportar PDF</button>
     <button id="btnTv" title="Exibição contínua para a TV, sem botões de edição">Modo TV</button>
-    <button id="btnSair" hidden title="Sair desta conta">Sair</button>
   </div>
 </header>
 <div class="example-bar" id="exampleBar" hidden>
@@ -100,17 +99,6 @@
 <input type="file" id="fileInput" accept=".csv,.txt,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
 <div class="filedrop" id="filedrop" hidden><div>Solte a planilha (Excel ou CSV) para pré-visualizar a importação</div></div>
 <div class="busy" id="busy" hidden><div id="busyText">Gerando PDF</div></div>
-<div class="login" id="login" hidden>
-  <form id="loginForm" autocomplete="on">
-    <span class="logo" aria-hidden="true">2A</span>
-    <h2>Alocação semanal</h2>
-    <p>Entre com o usuário cadastrado no painel.</p>
-    <label class="field">E-mail<input id="loginEmail" type="email" autocomplete="username" required></label>
-    <label class="field">Senha<input id="loginSenha" type="password" autocomplete="current-password" required></label>
-    <p class="login-msg" id="loginMsg" role="alert"></p>
-    <button class="primary" type="submit">Entrar</button>
-  </form>
-</div>
 <script src="config.js"></script>
 <script>/*__JS__*/</script>
 </body>

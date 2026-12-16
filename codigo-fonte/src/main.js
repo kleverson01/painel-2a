@@ -7,7 +7,7 @@ import { Lineup } from './lineup.js';
 import * as Charts from './charts.js';
 import { exportPdf } from './pdf.js';
 import { installFonts, fontsReady } from './fonts.js';
-import { cloud, initCloud, ensureLogin, signOut } from './cloud.js';
+import { cloud, initCloud } from './cloud.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -820,12 +820,7 @@ function hideHint() { ui.hintDone = true; $('#hint').hidden = true; try { localS
 async function boot() {
   installFonts();
   await fontsReady().catch(() => {});
-  if (initCloud()) {
-    await ensureLogin();
-    $('#btnSair').hidden = false;
-    $('#btnSair').title = `Sair da conta ${cloud.user?.email || ''}`;
-    $('#btnSair').onclick = signOut;
-  }
+  if (initCloud()) cloud.role = 'editor';   // sem login: quem tem o link vê e edita
   await loadState();
   document.body.classList.toggle('ro', !!store.readOnly);
   try { if (localStorage.getItem('2a-dica')) $('#hint').hidden = true; } catch { /* opcional */ }
@@ -835,7 +830,7 @@ async function boot() {
   store.listeners.add((k) => {
     if (k === 'status') { renderStatus(); return; }
     if (k === 'remote') markUpdated();
-    if (k === 'readonly') { toast('Esta conta só visualiza o painel. Entre com a conta de edição para alterar.'); return; }
+    if (k === 'readonly') { toast('O modo TV só exibe o painel. Saia do modo TV para editar.'); return; }
     const tip = $('#tip'); if (tip.dataset.scene) { delete tip.dataset.scene; tip.hidden = true; }
     syncScene(); renderAll();
   });
@@ -843,7 +838,7 @@ async function boot() {
   site?.applySky(store.day); site && (site.dayState = { from: store.day, to: store.day, t: 1 });
   syncScene(true); site?.applySky(store.day); site?.home(true); site?.start();
   renderAll();
-  if (location.hash === '#tv' || cloud.role === 'tv') enterTv();
+  if (location.hash === '#tv') enterTv();
   // Para testes automatizados e ajustes
   window.__painel = { store, get site() { return site; }, setDay, setWeek, switchView, playWeek, handleFile };
 }

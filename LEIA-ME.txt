@@ -1,70 +1,30 @@
 PAINEL DE ALOCACAO 2A - VERCEL + SUPABASE
 
-O painel fica num site seu (Vercel, a partir deste repositorio do GitHub) e os dados num banco com login (Supabase).
-Ha duas contas: a sua, que edita, e a da TV, que so visualiza.
-Tudo gratuito. Leva uns 20 minutos na primeira vez.
+ENDERECOS
+  Painel (editar):  https://painel-2a-eosin.vercel.app
+  Painel na TV:     https://painel-2a-eosin.vercel.app/#tv
+  Banco (Supabase): https://supabase.com/dashboard/project/rghdqmmaoiijttabyygp
+  Codigo (GitHub):  https://github.com/kleverson01/painel-2a
 
-O QUE TEM NESTA PASTA
-  site/                       o site publicado pela Vercel
-  vercel.json                 configuracao da Vercel (publica a pasta site)
-  supabase_configuracao.sql   cria o banco e as regras de acesso
-------------------------------------------------------------
-PARTE 1 - BANCO DE DADOS (SUPABASE) - JA CONFIGURADO
-------------------------------------------------------------
-Projeto: painel-2a (organizacao SMPO, regiao Sao Paulo)
-  https://supabase.com/dashboard/project/rghdqmmaoiijttabyygp
-O banco, as regras de acesso e o site/config.js ja estao prontos.
+COMO FUNCIONA
+  O painel abre direto, sem login. Quem tiver o link ve e altera os dados.
+  Os dados ficam no Supabase (projeto painel-2a, Sao Paulo) e aparecem
+  em todas as telas abertas em poucos segundos.
+  Com #tv no final do endereco, o painel entra no modo TV: exibicao continua,
+  sem botoes de edicao.
 
-Papeis automaticos (tabela papeis_por_email):
-  kleverson.net@gmail.com     -> editor (edita tudo)
-  kleverson.net+tv@gmail.com  -> tv     (so visualiza)
-Ao criar um usuario com um desses e-mails, ele ja recebe o papel.
+CUIDADOS POR NAO TER LOGIN
+  - Nao divulgue o link fora da equipe: quem tiver o endereco pode alterar.
+  - Faca uma copia de seguranca de vez em quando: Exportar planilha >
+    Banco completo. O arquivo pode ser reimportado se algo for apagado.
+  - O plano gratuito do Supabase pausa o projeto apos 7 dias sem nenhum
+    acesso. Com a TV ligada isso nao acontece. Se pausar, abra o link do
+    banco acima e clique em Resume/Restore.
 
-CRIAR OS USUARIOS
-  Authentication > Users > Add user > Create new user.
-  Digite o e-mail, uma senha e marque "Auto Confirm User".
+TV (WINDOWS, EDGE EM TELA CHEIA)
+  cmd /c start msedge --kiosk https://painel-2a-eosin.vercel.app/#tv --edge-kiosk-type=fullscreen --no-first-run
 
-FECHAR CADASTRO ABERTO
-  Authentication > Sign In / Providers > desligue "Allow new users to sign up".
-  (Mesmo aberto, quem se cadastrar sozinho nao ve nada: sem papel, o banco recusa.)
-
-OUTRO USUARIO OU OUTRO E-MAIL
-  No SQL Editor:
-    insert into public.papeis_por_email (email, papel) values ('email@exemplo.com', 'editor');
-  e depois crie o usuario. Para um usuario que ja existe, use o insert em
-  public.perfis do arquivo supabase_configuracao.sql.
-  NUNCA use a chave "service_role" ou "secret" no site.
-
-   NUNCA use a chave "service_role" ou "secret": ela ignora as regras de acesso.
-
-------------------------------------------------------------
-PARTE 2 - SITE (VERCEL)
-------------------------------------------------------------
-1. O site ja esta ligado a este repositorio: cada alteracao enviada ao
-   GitHub vai para o ar sozinha em menos de 1 minuto.
-2. Endereco: https://painel-2a-eosin.vercel.app
-3. Abra o endereco da Vercel, entre com a SUA conta e confira. Comeca com
-   dados de exemplo: importe a sua planilha ou clique em Comecar do zero.
-
-------------------------------------------------------------
-PARTE 3 - TV
-------------------------------------------------------------
-1. No aparelho da TV, abra o endereco do site e entre com a conta da TV.
-   Ela entra sozinha no modo TV e so visualiza: ninguem altera nada por ela.
-2. O login fica lembrado. Se o aparelho reiniciar, o painel volta logado.
-3. Tela cheia: botao Tela cheia no canto, ou F11. No Windows, o atalho de
-   quiosque do Edge:
-     cmd /c start msedge --kiosk https://painel-2a-eosin.vercel.app/ --edge-kiosk-type=fullscreen --no-first-run
-4. Voce edita do seu computador ou celular, com a sua conta. A TV recebe as
-   mudancas em poucos segundos (no maximo 1 minuto).
-
-------------------------------------------------------------
-BOM SABER
-------------------------------------------------------------
-- Plano gratuito do Supabase: o projeto e pausado depois de 7 dias sem
-  nenhum acesso. Com a TV ligada isso nao acontece. Se pausar, entre no
-  supabase.com e clique em Restore.
-- Para trocar a senha da TV: Authentication > Users > ... > Reset password.
-- Para tirar o acesso de alguem: apague o usuario em Authentication > Users.
-- Para alterar o painel: o codigo esta em codigo-fonte. Com Node.js, rode
-  npm install e depois npm run build; o index.html gerado substitui o do site.
+ALTERAR O PAINEL
+  O codigo esta em codigo-fonte. Com Node.js: npm install e npm run build;
+  copie o index.html gerado para site/. Cada envio ao GitHub vai para o ar
+  sozinho pela Vercel.
