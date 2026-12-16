@@ -1,0 +1,20 @@
+{
+  "name": "alocacao-2a",
+  "version": "1.0.0",
+  "description": "Painel de alocacao semanal da 2A Engenharia",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "license": "ISC",
+  "dependencies": {
+    "@fontsource/barlow": "^5.3.0",
+    "@fontsource/barlow-condensed": "^5.3.0",
+    "@supabase/supabase-js": "^2.45.4",
+    "esbuild": "^0.28.2",
+    "exceljs": "^4.4.0",
+    "jspdf": "^2.5.2",
+    "jspdf-autotable": "^3.8.4",
+    "three": "^0.169.0"
+  },
+  "private": true
+}

@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alocação 2A Engenharia</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23ffb000'/%3E%3Ctext x='16' y='23' font-family='sans-serif' font-weight='800' font-size='18' text-anchor='middle' fill='%2317303a'%3E2A%3C/text%3E%3C/svg%3E">
+<style>/*__CSS__*/</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo" aria-hidden="true">2A</span><div><strong>Alocação semanal</strong><small>2A Engenharia</small></div></div>
+  <nav class="tabs" role="tablist" aria-label="Seções">
+    <button role="tab" data-view="site" class="on">Canteiro 3D</button>
+    <button role="tab" data-view="board">Quadro semanal</button>
+    <button role="tab" data-view="charts">Indicadores</button>
+    <button role="tab" data-view="team">Equipe</button>
+  </nav>
+  <div class="week">
+    <button class="icon" id="wkPrev" aria-label="Semana anterior" title="Semana anterior">‹</button>
+    <button class="wk-label" id="wkLabel" title="Voltar para a semana atual"></button>
+    <button class="icon" id="wkNext" aria-label="Próxima semana" title="Próxima semana">›</button>
+  </div>
+  <div class="actions">
+    <span class="status" id="status" role="status"></span>
+    <button class="icon" id="undo" aria-label="Desfazer" title="Desfazer (Ctrl+Z)">↶</button>
+    <button class="icon" id="redo" aria-label="Refazer" title="Refazer (Ctrl+Y)">↷</button>
+    <button id="btnImport">Importar planilha</button>
+    <div class="menu-wrap">
+      <button id="btnExport" aria-haspopup="true" aria-expanded="false">Exportar planilha</button>
+      <div class="menu" id="exportMenu" hidden>
+        <button data-export="week"><b>Semana aberta</b><small>Mesmo modelo da planilha, pronto para editar e reimportar</small></button>
+        <button data-export="db"><b>Banco completo</b><small>Todas as semanas e a equipe, para guardar ou restaurar</small></button>
+        <button data-export="tidy"><b>Base para análise</b><small>Uma linha por alocação, para tabela dinâmica no Excel</small></button>
+        <button data-export="daily"><b id="dailyLabel">Planilha diária para a 2A</b><small>Excel com a equipe e as frentes do dia aberto. A 2A preenche e devolve toda manhã; depois é só importar</small></button>
+        <button data-export="template"><b>Modelo em branco</b><small>Planilha vazia para preencher e importar</small></button>
+      </div>
+    </div>
+    <button class="primary" id="btnPdf">Exportar PDF</button>
+    <button id="btnTv" title="Exibição contínua para a TV, sem botões de edição">Modo TV</button>
+    <button id="btnSair" hidden title="Sair desta conta">Sair</button>
+  </div>
+</header>
+<div class="example-bar" id="exampleBar" hidden>
+  <span>Você está vendo dados de exemplo: a equipe e as alocações são fictícias.</span>
+  <button id="exImport">Importar minha planilha</button>
+  <button id="exClear">Começar do zero</button>
+</div>
+<div class="tvbar" id="tvbar" hidden>
+  <span class="tv-clock" id="tvClock"></span>
+  <span class="tv-upd" id="tvUpd"></span>
+  <button id="tvFull">Tela cheia</button>
+  <button id="tvExit">Sair do modo TV</button>
+</div>
+<main id="views">
+  <section class="view on" id="view-site" aria-label="Canteiro 3D">
+    <div class="stage" id="stage">
+      <canvas id="siteCanvas" aria-label="Maquete 3D com as frentes de serviço e os profissionais. A mesma informação está na aba Quadro semanal."></canvas>
+      <div class="stage-tools">
+        <button class="plate go" id="btnPlay">▶ Reproduzir a semana</button>
+        <button class="plate" id="btnTour">Visitar frentes</button>
+        <button class="plate" id="btnTowers" aria-pressed="false">Torres de efetivo</button>
+        <button class="plate" id="btnHome">Visão geral</button>
+      </div>
+      <p class="hint" id="hint">Arraste um boneco até outra frente, ou até o pátio para deixá-lo sem frente. Clique nele para ver a agenda.</p>
+      <div class="banner" id="banner" aria-live="polite" hidden></div>
+      <div class="sunbar" id="sunbar">
+        <svg viewBox="0 0 500 44" preserveAspectRatio="none" aria-hidden="true"><path d="M 50 40 Q 250 -32 450 40" fill="none" stroke="#17303a" stroke-opacity=".28" stroke-width="1.5" stroke-dasharray="3 5" vector-effect="non-scaling-stroke"/></svg>
+        <span class="sun" id="sun" aria-hidden="true"></span>
+        <div class="days" id="dayButtons" role="group" aria-label="Dia da semana"></div>
+      </div>
+      <div class="drop-tag" id="dropTag" hidden></div>
+    </div>
+    <aside class="side" id="side"></aside>
+  </section>
+  <section class="view scroll" id="view-board" aria-label="Quadro semanal"></section>
+  <section class="view scroll" id="view-charts" aria-label="Indicadores"></section>
+  <section class="view scroll" id="view-team" aria-label="Equipe">
+    <div class="team-head">
+      <div><h2>Profissionais da 2A Engenharia</h2><p id="teamSum"></p></div>
+      <button class="primary" id="btnAddPro">Adicionar profissional</button>
+    </div>
+    <div class="lineup-scroll">
+      <div class="lineup-inner">
+        <div class="lineup" id="lineupWrap"><canvas id="lineupCanvas" aria-label="Os oito bonecos, um por profissão. Clique para ver o ofício em ação e arraste para girar."></canvas></div>
+        <div class="roles" id="roleCols"></div>
+      </div>
+    </div>
+    <div class="fronts-mgr">
+      <div class="team-head"><div><h2>Frentes de serviço</h2><p>Renomeie, troque o tipo ou acrescente frentes. Cada uma vira um terreno na maquete.</p></div><button id="btnAddFront">Adicionar frente</button></div>
+      <div id="frontsList"></div>
+    </div>
+  </section>
+</main>
+<div class="tip" id="tip" hidden></div>
+<div class="toast" id="toast" role="status" hidden></div>
+<div class="popover" id="picker" hidden></div>
+<dialog id="dlg"></dialog>
+<input type="file" id="fileInput" accept=".csv,.txt,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+<div class="filedrop" id="filedrop" hidden><div>Solte a planilha (Excel ou CSV) para pré-visualizar a importação</div></div>
+<div class="busy" id="busy" hidden><div id="busyText">Gerando PDF</div></div>
+<div class="login" id="login" hidden>
+  <form id="loginForm" autocomplete="on">
+    <span class="logo" aria-hidden="true">2A</span>
+    <h2>Alocação semanal</h2>
+    <p>Entre com o usuário cadastrado no painel.</p>
+    <label class="field">E-mail<input id="loginEmail" type="email" autocomplete="username" required></label>
+    <label class="field">Senha<input id="loginSenha" type="password" autocomplete="current-password" required></label>
+    <p class="login-msg" id="loginMsg" role="alert"></p>
+    <button class="primary" type="submit">Entrar</button>
+  </form>
+</div>
+<script src="config.js"></script>
+<script>/*__JS__*/</script>
+</body>
+</html>
