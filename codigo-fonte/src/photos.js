@@ -32,17 +32,17 @@ export async function shrink(file, max = 1600) {
   } finally { URL.revokeObjectURL(url); }
 }
 const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-export async function uploadPhoto(file, { data, frente, legenda }) {
+export async function uploadPhoto(file, { data, frente, legenda, semana }) {
   const { blob, w, h } = await shrink(file);
   const id = rid(); const arquivo = `${data}/${id}.jpg`;
   const up = await cloud.client.storage.from(BUCKET).upload(arquivo, blob, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false });
   if (up.error) throw up.error;
-  const dados = { data, frente, legenda: legenda || '', arquivo, w, h, enviado_em: new Date().toISOString() };
+  const dados = { data, frente, legenda: legenda || '', semana: !!semana, arquivo, w, h, enviado_em: new Date().toISOString() };
   const { error } = await cloud.client.from('documentos').upsert({ caminho: `fotos/${data}/${id}`, dados, atualizado_em: dados.enviado_em });
   if (error) { await cloud.client.storage.from(BUCKET).remove([arquivo]); throw error; }
 }
 export async function updatePhoto(p, changes) {
-  const dados = { data: p.data, frente: p.frente, legenda: p.legenda, arquivo: p.arquivo, w: p.w, h: p.h, enviado_em: p.enviado_em, ...changes };
+  const dados = { data: p.data, frente: p.frente, legenda: p.legenda, semana: !!p.semana, arquivo: p.arquivo, w: p.w, h: p.h, enviado_em: p.enviado_em, ...changes };
   const { error } = await cloud.client.from('documentos').upsert({ caminho: p.path, dados, atualizado_em: new Date().toISOString() });
   if (error) throw error;
 }

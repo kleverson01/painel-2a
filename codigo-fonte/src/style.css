@@ -376,3 +376,7 @@ dialog p { margin-bottom: 9px; }
 .tvp-dots i { width: 9px; height: 9px; border-radius: 50%; background: #3d5560; }
 .tvp-dots i.on { background: #ffb000; }
 @media (max-width: 640px) { .ph-head { flex-direction: column; align-items: stretch; } .ph-grid { grid-template-columns: repeat(2, 1fr); } .ph-card img { height: 120px; } }
+.ph-form label.ph-check { display: flex; align-items: center; gap: 8px; font-size: 15px; color: #17303a; cursor: pointer; }
+.ph-form label.ph-check input { width: 18px; height: 18px; margin: 0; }
+.ph-week { background: #fff8e1; border: 1px solid #f1d98a; border-radius: 8px; padding: 10px 12px 12px; }
+.ph-week h3 { border-bottom-color: #f1d98a; }

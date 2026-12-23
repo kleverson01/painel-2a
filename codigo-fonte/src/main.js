@@ -664,14 +664,17 @@ function renderPhotos() {
   if (photos.from !== a) { ensurePhotos(); }
   const online = cloud.configured;
   const list = photos.from === a ? photos.list : [];
-  const days = [0, 1, 2, 3, 4, 5, 6].map((d) => ({ d, date: iso(dayDate(store.week, d)), items: list.filter((p) => p.data === iso(dayDate(store.week, d))) })).filter((x) => x.d < 5 || x.items.length);
+  const weekly = list.filter((p) => p.semana);
+  const days = [0, 1, 2, 3, 4, 5, 6].map((d) => ({ d, date: iso(dayDate(store.week, d)), items: list.filter((p) => !p.semana && p.data === iso(dayDate(store.week, d))) })).filter((x) => x.d < 5 || x.items.length);
+  const card = (p) => `<button class="ph-card" data-photo="${esc(p.path)}"><img src="${esc(p.url)}" alt="${esc(p.legenda || frontName(p.frente))}" loading="lazy"><span><b>${esc(frontName(p.frente))}</b>${p.legenda ? `<small>${esc(p.legenda)}</small>` : ''}</span></button>`;
   el.innerHTML = `<div class="ph-head"><div><h2>Fotos da semana de ${esc(weekLabel(store.week))}</h2>
     <p>${online ? 'As fotos de cada dia aparecem no modo TV. Dá para enviar pelo celular, direto da obra.' : 'As fotos precisam da conexão com o Supabase.'}</p></div>
     <button class="primary" id="btnPhotoAdd" ${online ? '' : 'disabled'}>Enviar fotos</button></div>
     ${photoErr ? `<p class="ph-err">Não foi possível carregar as fotos: ${esc(photoErr)}</p>` : ''}
     ${photoLoading && !list.length ? '<p class="ph-empty">Carregando fotos…</p>' : ''}
+    ${weekly.length ? `<section class="ph-day ph-week"><h3>Repetidas na semana toda <small>${qty(weekly.length, 'foto', 'fotos')}, aparecem na TV todos os dias desta semana</small></h3><div class="ph-grid">${weekly.map(card).join('')}</div></section>` : ''}
     ${days.map((x) => `<section class="ph-day"><h3>${WD[x.d]}, ${shortDate(store.week, x.d)} <small>${qty(x.items.length, 'foto', 'fotos')}</small></h3>
-      ${x.items.length ? `<div class="ph-grid">${x.items.map((p) => `<button class="ph-card" data-photo="${esc(p.path)}"><img src="${esc(p.url)}" alt="${esc(p.legenda || frontName(p.frente))}" loading="lazy"><span><b>${esc(frontName(p.frente))}</b>${p.legenda ? `<small>${esc(p.legenda)}</small>` : ''}</span></button>`).join('')}</div>` : '<p class="ph-empty">Nenhuma foto neste dia.</p>'}
+      ${x.items.length ? `<div class="ph-grid">${x.items.map(card).join('')}</div>` : '<p class="ph-empty">Nenhuma foto neste dia.</p>'}
     </section>`).join('')}`;
   const add = $('#btnPhotoAdd', el); if (add) add.onclick = () => $('#photoInput').click();
   $$('.ph-card', el).forEach((c) => { c.onclick = () => editPhoto(photos.list.find((p) => p.path === c.dataset.photo)); });
@@ -686,7 +689,7 @@ function photoDialog(title, inner, okLabel) {
     d.innerHTML = `<h2>${esc(title)}</h2><div class="ph-form">${inner}</div><div class="dlg-actions"><button id="dlgDel" class="danger" hidden>Apagar foto</button><button id="dlgNo">Cancelar</button><button id="dlgOk" class="primary">${esc(okLabel)}</button></div>`;
     const end = (v) => { d.close(); res(v); };
     $('#dlgNo', d).onclick = () => end(null);
-    $('#dlgOk', d).onclick = () => end({ data: $('#phDay', d).value, frente: $('#phFront', d).value, legenda: $('#phCap', d).value.trim() });
+    $('#dlgOk', d).onclick = () => end({ data: $('#phDay', d).value, frente: $('#phFront', d).value, legenda: $('#phCap', d).value.trim(), semana: $('#phWeek', d).checked });
     d.querySelector('#dlgDel').onclick = () => end({ apagar: true });
     d.showModal();
   });
@@ -703,7 +706,8 @@ async function onPhotoFiles(files) {
     <div class="ph-thumbs">${urls.map((u) => `<img src="${u}" alt="">`).join('')}${files.length > 6 ? `<span>+${files.length - 6}</span>` : ''}</div>
     <label>Dia<select id="phDay">${dayOptions(def)}</select></label>
     <label>Frente de serviço<select id="phFront">${frontOptions(sideFront)}</select></label>
-    <label>Legenda (opcional)<input id="phCap" maxlength="120" placeholder="Ex.: assentamento de piso no corredor"></label>`, 'Enviar');
+    <label>Legenda (opcional)<input id="phCap" maxlength="120" placeholder="Ex.: assentamento de piso no corredor"></label>
+    <label class="ph-check"><input type="checkbox" id="phWeek"> Repetir na semana toda (aparece na TV de segunda a sexta)</label>`, 'Enviar');
   urls.forEach((u) => URL.revokeObjectURL(u));
   $('#photoInput').value = '';
   if (!r) return;
@@ -721,7 +725,8 @@ async function editPhoto(p) {
     const pr = photoDialog('Foto', `<img class="ph-big" src="${esc(p.url)}" alt="">
       <label>Dia<select id="phDay">${dayOptions(p.data)}</select></label>
       <label>Frente de serviço<select id="phFront">${frontOptions(p.frente)}</select></label>
-      <label>Legenda<input id="phCap" maxlength="120" value="${esc(p.legenda || '')}"></label>`, 'Salvar');
+      <label>Legenda<input id="phCap" maxlength="120" value="${esc(p.legenda || '')}"></label>
+      <label class="ph-check"><input type="checkbox" id="phWeek" ${p.semana ? 'checked' : ''}> Repetir na semana toda (aparece na TV de segunda a sexta)</label>`, 'Salvar');
     $('#dlgDel').hidden = false;
     return pr;
   })();
@@ -737,17 +742,23 @@ async function editPhoto(p) {
 // Etapa de fotos do modo TV: as de hoje; se ainda não houver, as do último dia com fotos (até 7 dias).
 async function tvPhotoList() {
   const now = new Date(); const from = new Date(now); from.setDate(from.getDate() - 7);
+  const to = new Date(now); to.setDate(to.getDate() + 6);
   let list = [];
-  try { list = await loadPhotos(iso(from), iso(now)); } catch { return null; }
+  try { list = await loadPhotos(iso(from), iso(to)); } catch { return null; }
   if (!list.length) return null;
-  const last = list[list.length - 1].data;
-  const today = iso(now);
-  const date = list.some((p) => p.data === today) ? today : last;
-  return { date, today: date === today, items: list.filter((p) => p.data === date).slice(-15) };
+  const today = iso(now), wk = mondayOf(now);
+  const weekly = list.filter((p) => p.semana && mondayOf(new Date(`${p.data}T12:00:00`)) === wk);
+  const daily = list.filter((p) => !p.semana && p.data <= iso(now));
+  let date = today, items = daily.filter((p) => p.data === today);
+  if (!items.length && !weekly.length && daily.length) { date = daily[daily.length - 1].data; items = daily.filter((p) => p.data === date); }
+  items = [...items, ...weekly];
+  if (!items.length) return null;
+  return { date, today: date === today, items: items.slice(-15) };
 }
 function preload(url) { return new Promise((res) => { const i = new Image(); i.onload = () => res(true); i.onerror = () => res(false); i.src = url; setTimeout(() => res(false), 15000); }); }
 async function tvShowPhotos(alive, wait) {
-  const set = await tvPhotoList();
+  let set = null;
+  try { set = await tvPhotoList(); } catch (e) { console.error(e); }
   if (!set || !alive()) return true;
   const el = $('#tvPhotos');
   const dt = new Date(`${set.date}T12:00:00`); const wd = (dt.getDay() + 6) % 7;

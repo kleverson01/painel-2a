@@ -19,6 +19,8 @@ FOTOS DAS ATIVIDADES
   Funciona pelo celular, direto da obra. A foto e reduzida antes de enviar.
   Na TV aparecem as fotos de hoje; se ainda nao houver, as do ultimo dia
   com fotos (ate 7 dias). Clique numa foto para trocar a legenda ou apagar.
+  Marcando "Repetir na semana toda", a foto aparece na TV todos os dias
+  daquela semana (segunda a sexta), junto com as fotos do dia.
   As fotos ficam no Storage do Supabase (pasta fotos-obra, 1 GB no plano
   gratuito, o que da para alguns milhares de fotos).
 
