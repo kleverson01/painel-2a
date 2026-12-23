@@ -109,3 +109,17 @@ on conflict (id) do nothing;
 create policy "fotos_obra_ler" on storage.objects for select to anon, authenticated using (bucket_id = 'fotos-obra');
 create policy "fotos_obra_enviar" on storage.objects for insert to anon, authenticated with check (bucket_id = 'fotos-obra');
 create policy "fotos_obra_apagar" on storage.objects for delete to anon, authenticated using (bucket_id = 'fotos-obra');
+
+-- Registros das fotos (dia, frente, legenda) numa tabela própria.
+create table if not exists public.fotos (
+  caminho text primary key check (caminho ~ '^fotos/\d{4}-\d{2}-\d{2}/[a-z0-9]{6,24}$'),
+  dados jsonb not null check (pg_column_size(dados) < 8192),
+  atualizado_em timestamptz not null default now()
+);
+alter table public.fotos enable row level security;
+grant select, insert, update, delete on public.fotos to anon;
+create policy "fotos ler" on public.fotos for select to anon using (true);
+create policy "fotos incluir" on public.fotos for insert to anon with check (true);
+create policy "fotos alterar" on public.fotos for update to anon using (true) with check (true);
+create policy "fotos apagar" on public.fotos for delete to anon using (true);
+alter publication supabase_realtime add table public.fotos;

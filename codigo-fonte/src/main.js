@@ -711,12 +711,12 @@ async function onPhotoFiles(files) {
   urls.forEach((u) => URL.revokeObjectURL(u));
   $('#photoInput').value = '';
   if (!r) return;
-  let ok = 0, fail = 0;
+  let ok = 0, fail = 0, lastErr = '';
   for (const f of files) {
     toast(`Enviando foto ${ok + fail + 1} de ${files.length}…`, [], 60000);
-    try { await uploadPhoto(f, r); ok++; } catch (e) { fail++; console.error(e); }
+    try { await uploadPhoto(f, r); ok++; } catch (e) { fail++; lastErr = e?.message || String(e); console.error(e); }
   }
-  toast(fail ? `${qty(ok, 'foto enviada', 'fotos enviadas')}, ${fail} com erro.` : qty(ok, 'foto enviada.', 'fotos enviadas.'));
+  toast(fail ? `${qty(ok, 'foto enviada', 'fotos enviadas')}, ${fail} com erro (${lastErr}).` : qty(ok, 'foto enviada.', 'fotos enviadas.'), [], fail ? 15000 : 6500);
   await ensurePhotos(true);
 }
 async function editPhoto(p) {

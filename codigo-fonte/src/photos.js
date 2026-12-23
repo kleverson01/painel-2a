@@ -1,5 +1,5 @@
 // Fotos das atividades: os arquivos ficam no Storage do Supabase (pasta pública "fotos-obra")
-// e cada foto tem um registro em documentos, no caminho fotos/<data>/<id>.
+// e cada foto tem um registro na tabela fotos, no caminho fotos/<data>/<id>.
 import { cloud } from './cloud.js';
 
 const BUCKET = 'fotos-obra';
@@ -8,7 +8,7 @@ export const photos = { list: [], loaded: false, from: null, to: null };
 export async function loadPhotos(from, to) {
   photos.from = from; photos.to = to;
   if (!cloud.client) { photos.list = []; photos.loaded = true; return photos.list; }
-  const { data, error } = await cloud.client.from('documentos').select('caminho,dados')
+  const { data, error } = await cloud.client.from('fotos').select('caminho,dados')
     .gte('caminho', `fotos/${from}/`).lte('caminho', `fotos/${to}/~`);
   if (error) throw error;
   photos.list = (data || []).map((r) => ({ path: r.caminho, ...r.dados, url: publicUrl(r.dados.arquivo) }))
@@ -38,16 +38,16 @@ export async function uploadPhoto(file, { data, frente, legenda, semana }) {
   const up = await cloud.client.storage.from(BUCKET).upload(arquivo, blob, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false });
   if (up.error) throw up.error;
   const dados = { data, frente, legenda: legenda || '', semana: !!semana, arquivo, w, h, enviado_em: new Date().toISOString() };
-  const { error } = await cloud.client.from('documentos').upsert({ caminho: `fotos/${data}/${id}`, dados, atualizado_em: dados.enviado_em });
+  const { error } = await cloud.client.from('fotos').upsert({ caminho: `fotos/${data}/${id}`, dados, atualizado_em: dados.enviado_em });
   if (error) { await cloud.client.storage.from(BUCKET).remove([arquivo]); throw error; }
 }
 export async function updatePhoto(p, changes) {
   const dados = { data: p.data, frente: p.frente, legenda: p.legenda, semana: !!p.semana, arquivo: p.arquivo, w: p.w, h: p.h, enviado_em: p.enviado_em, ...changes };
-  const { error } = await cloud.client.from('documentos').upsert({ caminho: p.path, dados, atualizado_em: new Date().toISOString() });
+  const { error } = await cloud.client.from('fotos').upsert({ caminho: p.path, dados, atualizado_em: new Date().toISOString() });
   if (error) throw error;
 }
 export async function deletePhoto(p) {
-  const { error } = await cloud.client.from('documentos').delete().eq('caminho', p.path);
+  const { error } = await cloud.client.from('fotos').delete().eq('caminho', p.path);
   if (error) throw error;
   await cloud.client.storage.from(BUCKET).remove([p.arquivo]);
 }

@@ -38,6 +38,7 @@ export function subscribe(onChange) {
   try {
     cloud.client.channel('documentos-painel')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'documentos' }, (p) => fire(p))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'fotos' }, (p) => fire(p))
       .subscribe();
   } catch { /* fica só com a releitura periódica */ }
   setInterval(() => fire(null), 60000);
