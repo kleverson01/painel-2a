@@ -9,6 +9,8 @@ import { exportPdf } from './pdf.js';
 import { installFonts, fontsReady } from './fonts.js';
 import { cloud, initCloud } from './cloud.js';
 import { Plan2D } from './plan2d.js';
+import { photos, loadPhotos, uploadPhoto, updatePhoto, deletePhoto } from './photos.js';
+import { subscribe } from './cloud.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -440,7 +442,9 @@ async function tvLoop() {
     }
     ui.side = { type: 'day' }; renderSide(); vizHome();
     if (!(await wait(4000))) return;
-    // 3. Quadro só com a coluna de hoje
+    // 3. Fotos das atividades do dia
+    if (!(await tvShowPhotos(alive, wait))) return;
+    // 4. Quadro só com a coluna de hoje
     switchView('board'); $('#view-board').scrollTop = 0;
     if (!(await wait(10000))) return;
     smoothScroll($('#view-board'));
@@ -642,6 +646,132 @@ function renderStatus() {
   else if (s === 'error') { el.classList.add('bad'); el.innerHTML = 'Não salvo <button id="retry">Tentar de novo</button>'; $('#retry').onclick = retrySave; } else el.textContent = '';
   $('#undo').disabled = !store.undo.length; $('#redo').disabled = !store.redo.length;
 }
+// ---- Fotos das atividades ----------------------------------------------------------------------
+const WD = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
+const frontName = (id) => frontById(id)?.name || 'Sem frente';
+let photoLoading = null, photoErr = '';
+function weekRange(week) { return [iso(dayDate(week, 0)), iso(dayDate(week, 6))]; }
+async function ensurePhotos(force = false) {
+  const [a, b] = weekRange(store.week);
+  if (!force && photos.from === a && photos.to === b && photos.loaded) return;
+  if (photoLoading && !force) return photoLoading;
+  photoLoading = loadPhotos(a, b).then(() => { photoErr = ''; }).catch((e) => { photoErr = e?.message || 'erro'; }).finally(() => { photoLoading = null; if (ui.view === 'photos') renderPhotos(); });
+  return photoLoading;
+}
+function renderPhotos() {
+  const el = $('#view-photos');
+  const [a] = weekRange(store.week);
+  if (photos.from !== a) { ensurePhotos(); }
+  const online = cloud.configured;
+  const list = photos.from === a ? photos.list : [];
+  const days = [0, 1, 2, 3, 4, 5, 6].map((d) => ({ d, date: iso(dayDate(store.week, d)), items: list.filter((p) => p.data === iso(dayDate(store.week, d))) })).filter((x) => x.d < 5 || x.items.length);
+  el.innerHTML = `<div class="ph-head"><div><h2>Fotos da semana de ${esc(weekLabel(store.week))}</h2>
+    <p>${online ? 'As fotos de cada dia aparecem no modo TV. Dá para enviar pelo celular, direto da obra.' : 'As fotos precisam da conexão com o Supabase.'}</p></div>
+    <button class="primary" id="btnPhotoAdd" ${online ? '' : 'disabled'}>Enviar fotos</button></div>
+    ${photoErr ? `<p class="ph-err">Não foi possível carregar as fotos: ${esc(photoErr)}</p>` : ''}
+    ${photoLoading && !list.length ? '<p class="ph-empty">Carregando fotos…</p>' : ''}
+    ${days.map((x) => `<section class="ph-day"><h3>${WD[x.d]}, ${shortDate(store.week, x.d)} <small>${qty(x.items.length, 'foto', 'fotos')}</small></h3>
+      ${x.items.length ? `<div class="ph-grid">${x.items.map((p) => `<button class="ph-card" data-photo="${esc(p.path)}"><img src="${esc(p.url)}" alt="${esc(p.legenda || frontName(p.frente))}" loading="lazy"><span><b>${esc(frontName(p.frente))}</b>${p.legenda ? `<small>${esc(p.legenda)}</small>` : ''}</span></button>`).join('')}</div>` : '<p class="ph-empty">Nenhuma foto neste dia.</p>'}
+    </section>`).join('')}`;
+  const add = $('#btnPhotoAdd', el); if (add) add.onclick = () => $('#photoInput').click();
+  $$('.ph-card', el).forEach((c) => { c.onclick = () => editPhoto(photos.list.find((p) => p.path === c.dataset.photo)); });
+}
+function frontOptions(sel) { return frontsIn().map((f) => `<option value="${esc(f.id)}" ${f.id === sel ? 'selected' : ''}>${esc(f.name)}</option>`).join(''); }
+function dayOptions(selDate) {
+  return [0, 1, 2, 3, 4, 5, 6].map((d) => { const v = iso(dayDate(store.week, d)); return `<option value="${v}" ${v === selDate ? 'selected' : ''}>${WD[d]}, ${shortDate(store.week, d)}</option>`; }).join('');
+}
+function photoDialog(title, inner, okLabel) {
+  return new Promise((res) => {
+    const d = $('#dlg');
+    d.innerHTML = `<h2>${esc(title)}</h2><div class="ph-form">${inner}</div><div class="dlg-actions"><button id="dlgDel" class="danger" hidden>Apagar foto</button><button id="dlgNo">Cancelar</button><button id="dlgOk" class="primary">${esc(okLabel)}</button></div>`;
+    const end = (v) => { d.close(); res(v); };
+    $('#dlgNo', d).onclick = () => end(null);
+    $('#dlgOk', d).onclick = () => end({ data: $('#phDay', d).value, frente: $('#phFront', d).value, legenda: $('#phCap', d).value.trim() });
+    d.querySelector('#dlgDel').onclick = () => end({ apagar: true });
+    d.showModal();
+  });
+}
+async function onPhotoFiles(files) {
+  files = [...files].filter((f) => /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic)$/i.test(f.name));
+  if (!files.length) return;
+  const today = iso(new Date());
+  const [a, b] = weekRange(store.week);
+  const def = today >= a && today <= b ? today : iso(dayDate(store.week, store.day));
+  const sideFront = ui.side?.type === 'front' ? ui.side.id : (frontsIn()[0]?.id || '');
+  const urls = files.slice(0, 6).map((f) => URL.createObjectURL(f));
+  const r = await photoDialog(qty(files.length, 'foto para enviar', 'fotos para enviar'), `
+    <div class="ph-thumbs">${urls.map((u) => `<img src="${u}" alt="">`).join('')}${files.length > 6 ? `<span>+${files.length - 6}</span>` : ''}</div>
+    <label>Dia<select id="phDay">${dayOptions(def)}</select></label>
+    <label>Frente de serviço<select id="phFront">${frontOptions(sideFront)}</select></label>
+    <label>Legenda (opcional)<input id="phCap" maxlength="120" placeholder="Ex.: assentamento de piso no corredor"></label>`, 'Enviar');
+  urls.forEach((u) => URL.revokeObjectURL(u));
+  $('#photoInput').value = '';
+  if (!r) return;
+  let ok = 0, fail = 0;
+  for (const f of files) {
+    toast(`Enviando foto ${ok + fail + 1} de ${files.length}…`, [], 60000);
+    try { await uploadPhoto(f, r); ok++; } catch (e) { fail++; console.error(e); }
+  }
+  toast(fail ? `${qty(ok, 'foto enviada', 'fotos enviadas')}, ${fail} com erro.` : qty(ok, 'foto enviada.', 'fotos enviadas.'));
+  await ensurePhotos(true);
+}
+async function editPhoto(p) {
+  if (!p) return;
+  const r = await (async () => {
+    const pr = photoDialog('Foto', `<img class="ph-big" src="${esc(p.url)}" alt="">
+      <label>Dia<select id="phDay">${dayOptions(p.data)}</select></label>
+      <label>Frente de serviço<select id="phFront">${frontOptions(p.frente)}</select></label>
+      <label>Legenda<input id="phCap" maxlength="120" value="${esc(p.legenda || '')}"></label>`, 'Salvar');
+    $('#dlgDel').hidden = false;
+    return pr;
+  })();
+  if (!r) return;
+  try {
+    if (r.apagar) {
+      if (!(await ask({ title: 'Apagar esta foto?', text: 'Ela some do painel e da TV.', ok: 'Apagar', danger: true }))) return;
+      await deletePhoto(p); toast('Foto apagada.');
+    } else { await updatePhoto(p, r); toast('Foto atualizada.'); }
+  } catch (e) { toast(`Não foi possível salvar: ${e?.message || 'erro'}`); }
+  await ensurePhotos(true);
+}
+// Etapa de fotos do modo TV: as de hoje; se ainda não houver, as do último dia com fotos (até 7 dias).
+async function tvPhotoList() {
+  const now = new Date(); const from = new Date(now); from.setDate(from.getDate() - 7);
+  let list = [];
+  try { list = await loadPhotos(iso(from), iso(now)); } catch { return null; }
+  if (!list.length) return null;
+  const last = list[list.length - 1].data;
+  const today = iso(now);
+  const date = list.some((p) => p.data === today) ? today : last;
+  return { date, today: date === today, items: list.filter((p) => p.data === date).slice(-15) };
+}
+function preload(url) { return new Promise((res) => { const i = new Image(); i.onload = () => res(true); i.onerror = () => res(false); i.src = url; setTimeout(() => res(false), 15000); }); }
+async function tvShowPhotos(alive, wait) {
+  const set = await tvPhotoList();
+  if (!set || !alive()) return true;
+  const el = $('#tvPhotos');
+  const dt = new Date(`${set.date}T12:00:00`); const wd = (dt.getDay() + 6) % 7;
+  const head = `${set.today ? 'Fotos de hoje' : 'Últimas fotos'}: ${lower(WD[wd])}, ${String(dt.getDate()).padStart(2, '0')}/${String(dt.getMonth() + 1).padStart(2, '0')}`;
+  el.innerHTML = `<div class="tvp-head">${esc(head)}</div><div class="tvp-stage"></div><div class="tvp-cap"></div><div class="tvp-dots">${set.items.map(() => '<i></i>').join('')}</div>`;
+  el.hidden = false;
+  const stage = $('.tvp-stage', el), cap = $('.tvp-cap', el), dots = $$('.tvp-dots i', el);
+  try {
+    for (let i = 0; i < set.items.length; i++) {
+      const p = set.items[i];
+      if (!(await preload(p.url))) continue;
+      if (!alive()) return false;
+      const im = document.createElement('img'); im.src = p.url; im.alt = '';
+      stage.appendChild(im);
+      requestAnimationFrame(() => im.classList.add('on'));
+      [...stage.children].slice(0, -1).forEach((o) => { o.classList.remove('on'); setTimeout(() => o.remove(), 900); });
+      cap.innerHTML = `<b>${esc(frontName(p.frente))}</b>${p.legenda ? `<span>${esc(p.legenda)}</span>` : ''}<small>${i + 1} de ${set.items.length}</small>`;
+      dots.forEach((d, k) => d.classList.toggle('on', k === i));
+      if (!(await wait(7000))) return false;
+    }
+    return true;
+  } finally { el.hidden = true; el.innerHTML = ''; }
+}
+
 function renderAll() {
   $('#wkLabel').textContent = weekLabel(store.week);
   $('#dailyLabel').textContent = `Planilha diária para a 2A: ${lower(DAYS[store.day])}, ${shortDate(store.week, store.day)}`;
@@ -650,6 +780,7 @@ function renderAll() {
   if (ui.view === 'board') renderBoard();
   if (ui.view === 'charts') renderCharts();
   if (ui.view === 'team') renderTeam();
+  if (ui.view === 'photos') renderPhotos();
   renderStatus();
 }
 function doUndo() { const l = undo(); if (l === null) toast('Nada para desfazer.'); }
@@ -657,6 +788,7 @@ function doRedo() { redo(); }
 
 // ---- Eventos ----------------------------------------------------------------------------------------
 function bindEvents() {
+  $('#photoInput').addEventListener('change', (e) => onPhotoFiles(e.target.files));
   $$('.tabs button').forEach((b) => { b.onclick = () => switchView(b.dataset.view); });
   $('#wkPrev').onclick = () => setWeek(addWeeks(store.week, -1));
   $('#wkNext').onclick = () => setWeek(addWeeks(store.week, 1));
@@ -863,6 +995,7 @@ async function boot() {
   await fontsReady().catch(() => {});
   if (initCloud()) cloud.role = 'editor';   // sem login: quem tem o link vê e edita
   await loadState();
+  if (cloud.configured) { let pt = null; subscribe((p) => { if (ui.view !== 'photos') return; if (p && !String(p.new?.caminho || p.old?.caminho || '').startsWith('fotos/') && p.new) return; clearTimeout(pt); pt = setTimeout(() => ensurePhotos(true), 500); }); }
   document.body.classList.toggle('ro', !!store.readOnly);
   try { if (localStorage.getItem('2a-dica')) $('#hint').hidden = true; } catch { /* opcional */ }
   try { portraits = renderPortraits(ROLES.map((r) => r.key)); } catch { portraits = {}; }

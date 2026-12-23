@@ -11,7 +11,16 @@ COMO FUNCIONA
   Os dados ficam no Supabase (projeto painel-2a, Sao Paulo) e aparecem
   em todas as telas abertas em poucos segundos.
   Com #tv no final do endereco, o painel entra no modo TV: exibicao continua,
-  sem botoes de edicao.
+  sem botoes de edicao. A TV mostra so o dia de hoje: canteiro, frentes,
+  fotos do dia e quadro.
+
+FOTOS DAS ATIVIDADES
+  Aba Fotos > Enviar fotos. Escolha o dia, a frente e, se quiser, uma legenda.
+  Funciona pelo celular, direto da obra. A foto e reduzida antes de enviar.
+  Na TV aparecem as fotos de hoje; se ainda nao houver, as do ultimo dia
+  com fotos (ate 7 dias). Clique numa foto para trocar a legenda ou apagar.
+  As fotos ficam no Storage do Supabase (pasta fotos-obra, 1 GB no plano
+  gratuito, o que da para alguns milhares de fotos).
 
 CUIDADOS POR NAO TER LOGIN
   - Nao divulgue o link fora da equipe: quem tiver o endereco pode alterar.

@@ -28,11 +28,17 @@ export async function deleteDoc(caminho) {
   if (error) throw error;
 }
 // Avisos em tempo real; se o canal cair, uma releitura a cada 60 s garante a TV atualizada.
+const listeners = [];
+let started = false;
 export function subscribe(onChange) {
+  listeners.push(onChange);
+  if (started) return;
+  started = true;
+  const fire = (p) => listeners.forEach((fn) => { try { fn(p); } catch { /* segue */ } });
   try {
     cloud.client.channel('documentos-painel')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'documentos' }, (p) => onChange(p))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'documentos' }, (p) => fire(p))
       .subscribe();
   } catch { /* fica só com a releitura periódica */ }
-  setInterval(() => onChange(null), 60000);
+  setInterval(() => fire(null), 60000);
 }

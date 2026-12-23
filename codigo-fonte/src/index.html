@@ -15,6 +15,7 @@
     <button role="tab" data-view="site" class="on">Canteiro 3D</button>
     <button role="tab" data-view="board">Quadro semanal</button>
     <button role="tab" data-view="charts">Indicadores</button>
+    <button role="tab" data-view="photos">Fotos</button>
     <button role="tab" data-view="team">Equipe</button>
   </nav>
   <div class="week">
@@ -75,6 +76,7 @@
   </section>
   <section class="view scroll" id="view-board" aria-label="Quadro semanal"></section>
   <section class="view scroll" id="view-charts" aria-label="Indicadores"></section>
+  <section class="view scroll" id="view-photos" aria-label="Fotos das atividades"></section>
   <section class="view scroll" id="view-team" aria-label="Equipe">
     <div class="team-head">
       <div><h2>Profissionais da 2A Engenharia</h2><p id="teamSum"></p></div>
@@ -96,6 +98,8 @@
 <div class="toast" id="toast" role="status" hidden></div>
 <div class="popover" id="picker" hidden></div>
 <dialog id="dlg"></dialog>
+<input type="file" id="photoInput" accept="image/*" multiple hidden>
+<div class="tv-photos" id="tvPhotos" hidden></div>
 <input type="file" id="fileInput" accept=".csv,.txt,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
 <div class="filedrop" id="filedrop" hidden><div>Solte a planilha (Excel ou CSV) para pré-visualizar a importação</div></div>
 <div class="busy" id="busy" hidden><div id="busyText">Gerando PDF</div></div>

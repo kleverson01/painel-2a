@@ -101,3 +101,11 @@ create policy "painel incluir sem login" on public.documentos for insert to anon
 create policy "painel alterar sem login" on public.documentos for update to anon using (true)
   with check (caminho ~ '^(painel/base|semanas/\d{4}-\d{2}-\d{2})$' and pg_column_size(dados) < 262144);
 create policy "painel apagar sem login" on public.documentos for delete to anon using (caminho like 'semanas/%');
+
+-- Fotos das atividades (aba Fotos e modo TV): pasta pública "fotos-obra" no Storage.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('fotos-obra', 'fotos-obra', true, 5242880, array['image/jpeg','image/webp'])
+on conflict (id) do nothing;
+create policy "fotos_obra_ler" on storage.objects for select to anon, authenticated using (bucket_id = 'fotos-obra');
+create policy "fotos_obra_enviar" on storage.objects for insert to anon, authenticated with check (bucket_id = 'fotos-obra');
+create policy "fotos_obra_apagar" on storage.objects for delete to anon, authenticated using (bucket_id = 'fotos-obra');
